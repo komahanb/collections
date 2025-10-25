@@ -10,22 +10,28 @@ module hashtable_class
 
   implicit none
 
+  type :: slot
+     class(object), allocatable :: value
+  end type slot
+
   private
   public :: hashtable
+  private :: slot
 
   type, extends(object) :: hashtable
 
-     class(object), allocatable, dimension(:) :: table ! table of values
-     type(integer)         :: count         ! number of keys
-     type(integer)         :: threshold     ! threshold for rehashing
-     type(integer)         :: load_factor   ! factor to increase the size
-     type(integer)         :: mod_count     ! number of rehashings happened since creation
+     type(slot), allocatable :: table(:) ! table of values
+     integer  :: count       = 0            ! number of keys stored
+     integer  :: threshold   = 0            ! threshold for rehashing
+     real(dp) :: load_factor = 1.0_dp       ! factor to increase the size
+     integer  :: mod_count   = 0            ! number of rehashings happened
 
    contains
 
-     ! overridden print method
      procedure :: print
-     !procedure :: rehash
+     procedure :: set_entry
+     procedure :: get_entry
+     final     :: finalize_hashtable
      
   end type hashtable
 
@@ -39,8 +45,9 @@ contains
   type(hashtable) function create_hashtable(initial_capacity, load_factor) &
        & result(this)
 
-    type(integer) , intent(in) :: initial_capacity
-    type(real(dp)), intent(in) :: load_factor    
+    integer  , intent(in) :: initial_capacity
+    real(dp) , intent(in) :: load_factor    
+    integer :: capacity
 
     ! Sanity check in the initial capacity of hashtable
     if (initial_capacity .le. 0) then
@@ -54,18 +61,14 @@ contains
        stop
     end if
 
-    ! Store the values into the object
+    capacity = initial_capacity
+
     this % load_factor = load_factor
-    this % threshold   = int(initial_capacity*load_factor)
+    this % threshold   = max(1, int(capacity*load_factor))
+    this % count       = 0
+    this % mod_count   = 0
 
-    ! Allocate space for entries
-    !allocate( this % table (initial_capacity) )
-
-    ! Set the number of entries
-    this % count = size(this % table)
-
-    ! Zero the number of size modifications so far (rehashing)
-    this % mod_count = 0
+    allocate(this % table(capacity))
 
   end function create_hashtable
 
@@ -73,12 +76,82 @@ contains
     
     class(hashtable), intent(in) :: this
     
+    integer :: bucket_count
+
+    if (allocated(this % table)) then
+       bucket_count = size(this % table)
+    else
+       bucket_count = 0
+    end if
+    
     print *, "hashtable@    ", this % hashcode()
+    print *, " buckets:     ", bucket_count
     print *, " count:       ", this % count
     print *, " threshold:   ", this % threshold
     print *, " load_factor: ", this % load_factor
     print *, " mod_count:   ", this % mod_count
 
   end subroutine print
+
+  subroutine set_entry(this, position, item)
+
+    class(hashtable), intent(inout) :: this
+    integer          , intent(in)   :: position
+    class(object)    , intent(in)   :: item
+    integer :: capacity
+    logical :: was_occupied
+
+    if (.not. allocated(this % table)) then
+       error stop "hashtable is not initialized"
+    end if
+
+    capacity = size(this % table)
+    if (position < 1 .or. position > capacity) then
+      error stop "position out of bounds"
+    end if
+
+    was_occupied = allocated(this % table(position) % value)
+    if (was_occupied) deallocate(this % table(position) % value)
+
+    allocate(this % table(position) % value, source = item)
+
+    if (.not. was_occupied) then
+       this % count = this % count + 1
+    end if
+
+  end subroutine set_entry
+
+  function get_entry(this, position) result(entry)
+
+    class(hashtable), intent(in) :: this
+    integer          , intent(in) :: position
+    class(object), allocatable :: entry
+    integer :: capacity
+
+    if (.not. allocated(this % table)) return
+
+    capacity = size(this % table)
+    if (position < 1 .or. position > capacity) return
+
+    if (.not. allocated(this % table(position) % value)) return
+
+    allocate(entry, source = this % table(position) % value)
+
+  end function get_entry
+  
+  subroutine finalize_hashtable(this)
+
+    type(hashtable), intent(inout) :: this
+
+    if (allocated(this % table)) then
+       deallocate(this % table)
+    end if
+
+    this % count       = 0
+    this % threshold   = 0
+    this % mod_count   = 0
+    this % load_factor = 1.0_dp
+
+  end subroutine finalize_hashtable
   
 end module hashtable_class

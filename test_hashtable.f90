@@ -12,11 +12,22 @@ program test_hashtable
   allocate(htable, source = hashtable(10, 1.5d0))
   
   do i = 1, 10
-     allocate(htable % table(i), source = string('ko'))
+     call htable % set_entry(i, string('ko'))
   end do
 
+  if (htable % count /= 10) then
+     error stop "hashtable count mismatch"
+  end if
+
   do i = 1, 10
-     call htable % table(i) % print()
+     block
+       class(object), allocatable :: entry
+       entry = htable % get_entry(i)
+       if (allocated(entry)) then
+          call entry % print()
+          deallocate(entry)
+       end if
+     end block
   end do
 
   call htable % print()

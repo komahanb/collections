@@ -24,14 +24,15 @@ module linked_list_class
      class(object), allocatable :: data
 
      ! Points to the next node
-     type(node), allocatable :: next
+     type(node), pointer :: next => null()
 
      ! Points to the previous node
-     type(node), allocatable :: prev
+     type(node), pointer :: prev => null()
 
    contains
 
      procedure :: print
+     final     :: finalize_node
 
   end type node
 
@@ -47,9 +48,9 @@ module linked_list_class
 
   type, extends(abstract_collection) :: doubly_linked_list
      
-     type(node), allocatable :: head
-     type(node), allocatable :: tail
-     type(integer) :: length
+     type(node), pointer :: head => null()
+     type(node), pointer :: tail => null()
+     type(integer) :: length = 0
           
    contains
 
@@ -59,6 +60,7 @@ module linked_list_class
 
      ! Special methods
      procedure :: append
+     final     :: finalize_list
 
   end type doubly_linked_list
 
@@ -73,7 +75,7 @@ module linked_list_class
   
   type, extends(iterator) :: list_iterator
      
-     type(node), allocatable :: current_node
+     type(node), pointer :: current_node => null()
 
    contains
      
@@ -82,7 +84,7 @@ module linked_list_class
      !procedure :: has_prev
      !procedure :: prev
 
-     final :: destroy
+     final :: finalize_iterator
      
   end type list_iterator
 
@@ -96,17 +98,16 @@ contains
   ! Create an iterator to traverse the list and perform operations
   !===================================================================!
 
-  pure type(list_iterator) function create_list_iterator(current_node) &
+  type(list_iterator) function create_list_iterator(current_node) &
        & result(this)
 
-    !class(doubly_linked_list), intent(in) :: list    
-    class(node), intent(in) :: current_node
+    type(node), pointer, intent(in) :: current_node
 
-    ! Point to the list
-    !allocate(this % list, source = list)
-
-    ! Point to the current node
-    allocate(this % current_node, source = current_node)
+    if (associated(current_node)) then
+       this % current_node => current_node
+    else
+       nullify(this % current_node)
+    end if
 
   end function create_list_iterator
   
@@ -118,14 +119,9 @@ contains
 
     class(object), intent(in) :: data
 
-    ! Use sourced allocation to determine datatype at runtime
     allocate(this % data, source=data)
-
-    ! Set the next node to null
-    if (allocated(this % next)) deallocate(this % next)
-
-    ! Set the previous node to null
-    if (allocated(this % prev)) deallocate(this % prev)
+    nullify(this % next)
+    nullify(this % prev)
 
   end function create_node
 
@@ -138,7 +134,9 @@ contains
     class(node), intent(in) :: this
     
     print *, "node : "
-    call this % data % print()
+    if (allocated(this % data)) then
+       call this % data % print()
+    end if
     
     !xcall this % next % print()
     
@@ -151,8 +149,8 @@ contains
   type(doubly_linked_list) function create_doubly_linked_list() &
        & result(this)
 
-    if (allocated(this % head)) deallocate(this % head)
-    if (allocated(this % tail)) deallocate(this % tail)
+    nullify(this % head)
+    nullify(this % tail)
     this % length = 0
 
   end function create_doubly_linked_list
@@ -166,48 +164,20 @@ contains
     class(doubly_linked_list), intent(inout) :: this     
     class(object), intent(in) :: item
     
-    type(node) :: newnode
-    class(node), allocatable :: tmp
-    
-    call item % print()
-    
-    ! Create new node encapsulating the data
-    newnode = node(item)
-    
-    if (this % length .eq. 0) then
+    type(node), pointer :: new_node
 
-       ! head, tail are the newly added node      
-       allocate(this % head, source = newnode)
-       allocate(this % tail, source = newnode)
+    allocate(new_node, source = node(item))
+    nullify(new_node % next)
 
-       call this % head % print()
-       call this % tail % print()
-       
-    else if (this % length .eq. 1) then
-
-       allocate(this % head % next, source = newnode)
-             
-       ! Release the pointer to old tail node
-       deallocate(this % tail)
-
-       ! newnode is the new tail node
-       allocate(this % tail, source = newnode)
-       
-       allocate(this % tail % prev, source = newnode)
-          
+    if (.not. associated(this % head)) then
+       this % head => new_node
+       this % tail => new_node
     else
-
-       allocate(tmp, source = this % head % next)
-       
-       ! Release the pointer to old tail node
-       deallocate(this % tail)
-
-       ! Now point to new tail node
-       allocate(this % tail, source = newnode)
-
+       new_node % prev => this % tail
+       this % tail % next => new_node
+       this % tail => new_node
     end if
 
-    ! The list has grown by 1
     this % length = this % length + 1
 
   end subroutine append
@@ -228,12 +198,11 @@ contains
   ! Creates a new iterator instance, points it to the head and returns
   !===================================================================!
 
-  pure function get_iterator(this)
+  function get_iterator(this)
 
     class(doubly_linked_list), intent(in) :: this
     class(iterator), allocatable :: get_iterator
 
-    ! ? traverse from tail node if optional argument is given
     allocate(get_iterator, source = list_iterator(this % head))
 
   end function get_iterator
@@ -246,7 +215,7 @@ contains
 
     class(list_iterator), intent(in) :: this
 
-    has_next = allocated(this % current_node)
+    has_next = associated(this % current_node)
 
   end function has_next
 
@@ -258,18 +227,12 @@ contains
 
     class(list_iterator), intent(inout) :: this
     class(object), allocatable :: next_entry
-    class(node), allocatable :: tmp
-   
-    allocate(next_entry, source = this % current_node)
 
-    if (allocated(this % current_node % next)) then
+    if (.not. associated(this % current_node)) return
+    if (.not. allocated(this % current_node % data)) return
 
-       allocate(tmp, source = this % current_node % next)
-       deallocate(this % current_node)
-       allocate(this % current_node, source = tmp)
-    else
-       deallocate(this % current_node)
-    end if
+    allocate(next_entry, source = this % current_node % data)
+    this % current_node => this % current_node % next
 
   end function next
 
@@ -278,12 +241,49 @@ contains
   ! Destroy the iterator when it goes out of scope
   !===================================================================!
   
-  pure subroutine destroy(this)    
+  pure subroutine finalize_iterator(this)    
     
     type(list_iterator), intent(inout) :: this
     
-    if(allocated(this % current_node)) deallocate(this % current_node)
+    nullify(this % current_node)
 
-  end subroutine destroy
+  end subroutine finalize_iterator
+
+  !===================================================================!
+  ! Release all nodes owned by the list
+  !===================================================================!
+
+  subroutine finalize_list(this)
+
+    type(doubly_linked_list), intent(inout) :: this
+    type(node), pointer :: cursor
+    type(node), pointer :: nxt
+
+    cursor => this % head
+    do while (associated(cursor))
+       nxt => cursor % next
+       deallocate(cursor)
+       cursor => nxt
+    end do
+
+    nullify(this % head)
+    nullify(this % tail)
+    this % length = 0
+
+  end subroutine finalize_list
+
+  !===================================================================!
+  ! Destroy a single node (ensures encap data is released)
+  !===================================================================!
+
+  subroutine finalize_node(this)
+
+    type(node), intent(inout) :: this
+
+    if (allocated(this % data)) deallocate(this % data)
+    nullify(this % next)
+    nullify(this % prev)
+
+  end subroutine finalize_node
 
 end module linked_list_class

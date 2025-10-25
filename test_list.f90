@@ -10,44 +10,47 @@ program test_list
   use object_class
 
   class(doubly_linked_list), allocatable :: list
+  class(iterator), allocatable :: it
+  class(object), allocatable :: elem
+  character(len=32), parameter :: expected(4) = &
+       (/ character(len=32) :: 'hello', 'boopathy', &
+       'komahan boopathy', 'komahan boopathy' /)
+  integer :: i
   
   allocate(list, source = doubly_linked_list())
   
-!!$  call list % append(1)
-!!$  call list % append(1.2)
   call list % append(string("hello"))
   call list % append(string("boopathy"))
   call list % append(string("komahan boopathy"))
   call list % append(string("komahan boopathy"))
-!!$  call list % append('komahan boopathy')
-  call list % append(list)
-!!$  call list % append(1.0d0)
-!!$  call list % append(.true.)  
 
-  print *, list % length
+  if (list % size() /= size(expected)) then
+     error stop "list size mismatch"
+  end if
 
-  STOP
-  
-  ! Sanity check on BDF coeffs
-  test_iterator: block
+  allocate(it, source = list % get_iterator())
+  i = 1
+  do while (it % has_next())
+     allocate(elem, source = it % next())
 
-    class(iterator), allocatable :: it
-    type(object) :: tmp
-    allocate(it, source = list % get_iterator())
-    !allocate(it, source = list_iterator(list%head))
-    
-    do while(it % has_next())
-       !tmp = it % next()
-    end do
+     select type(str => elem)
+     class is (string)
+        if (trim(str % str) /= expected(i)) then
+           error stop "iterator yielded unexpected value"
+        end if
+     class default
+        error stop "unexpected element type in list"
+     end select
 
-!    print *, it % has_next()
-    !call it % next() % print()
+     deallocate(elem)
+     i = i + 1
+  end do
 
-    deallocate(it)
+  if (i /= size(expected) + 1) then
+     error stop "iterator did not traverse entire list"
+  end if
 
-  end block test_iterator
-
-
+  deallocate(it)
   deallocate(list)
   
 end program test_list
