@@ -43,11 +43,10 @@ module collection_interface
        class(collection), intent(in) :: this
      end function is_empty
      
-     type(logical) function contains(this, element)
-       import collection, object, iterator
+     impure type(logical) function contains(this, element)
+       import collection, object
        class(collection) , intent(in)  :: this
        class(object)     , intent(in)  :: element
-       class(iterator)   , allocatable :: it
      end function contains
 
      pure type(integer) function size(this)
@@ -55,7 +54,7 @@ module collection_interface
        class(collection), intent(in) :: this       
      end function size
 
-     function get_iterator(this)
+     impure function get_iterator(this)
        import collection, iterator
        class(collection), intent(in)  :: this
        class(iterator)  , allocatable :: get_iterator

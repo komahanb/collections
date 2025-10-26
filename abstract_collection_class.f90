@@ -44,17 +44,18 @@ contains
   ! Returns .true. if the abstract_collection contains the 'element'
   !===================================================================!
   
-  type(logical) function contains(this, element)
+  impure type(logical) function contains(this, element)
 
     class(abstract_collection) , intent(in)  :: this
     class(object)     , intent(in)  :: element
     class(iterator)   , allocatable :: it
+    logical :: found
 
     ! Obtain the iterator
     allocate(it, source = this % get_iterator())
 
     ! Assume that the element is not in the abstract_collection
-    contains = .false.
+    found = .false.
 
     if (loc(element) .eq. 0) then
 
@@ -62,8 +63,8 @@ contains
 
           ! If you get an not associated pointer, then yay!
           if ( .not. associated(it % next())) then
-             contains =  .true.
-             return
+             found =  .true.
+             exit check_null_obj
           end if
 
        end do check_null_obj
@@ -75,12 +76,19 @@ contains
        check_not_null: do while(it % has_next())
 
           if (element % equals(it % next())) then
-             contains =  .true.
-             return
+             found =  .true.
+             exit check_not_null
           end if
 
        end do check_not_null
 
+    end if
+
+    contains = found
+
+    if (allocated(it)) then
+       call it % destroy()
+       deallocate(it)
     end if
 
   end function contains

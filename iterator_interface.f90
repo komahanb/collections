@@ -56,7 +56,7 @@ module iterator_interface
      ! Returns the next element in collection
      !----------------------------------------------------------------!
      
-     function next(this) result(next_entry)
+     impure function next(this) result(next_entry)
        import iterator
        import object
        class(iterator), intent(inout) :: this     

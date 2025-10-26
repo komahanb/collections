@@ -6,7 +6,7 @@
 module hashtable_class
 
   use iso_fortran_env, only : dp => REAL64
-  use object_class, only : object
+  use object_class, only : object, destroy_object
 
   implicit none
 
@@ -31,8 +31,9 @@ module hashtable_class
      procedure :: print
      procedure :: set_entry
      procedure :: get_entry
+     procedure, pass(this) :: destroy => destroy_hashtable
      final     :: finalize_hashtable
-     
+      
   end type hashtable
 
   ! Constructor
@@ -42,7 +43,7 @@ module hashtable_class
 
 contains
   
-  type(hashtable) function create_hashtable(initial_capacity, load_factor) &
+  impure type(hashtable) function create_hashtable(initial_capacity, load_factor) &
        & result(this)
 
     integer  , intent(in) :: initial_capacity
@@ -72,7 +73,7 @@ contains
 
   end function create_hashtable
 
-  subroutine print(this)
+  impure subroutine print(this)
     
     class(hashtable), intent(in) :: this
     
@@ -93,7 +94,7 @@ contains
 
   end subroutine print
 
-  subroutine set_entry(this, position, item)
+  impure subroutine set_entry(this, position, item)
 
     class(hashtable), intent(inout) :: this
     integer          , intent(in)   :: position
@@ -121,7 +122,7 @@ contains
 
   end subroutine set_entry
 
-  function get_entry(this, position) result(entry)
+  impure function get_entry(this, position) result(entry)
 
     class(hashtable), intent(in) :: this
     integer          , intent(in) :: position
@@ -139,11 +140,26 @@ contains
 
   end function get_entry
   
-  subroutine finalize_hashtable(this)
+  impure subroutine finalize_hashtable(this)
 
     type(hashtable), intent(inout) :: this
 
+    call destroy_hashtable(this)
+
+  end subroutine finalize_hashtable
+
+  impure subroutine destroy_hashtable(this)
+
+    class(hashtable), intent(inout) :: this
+    integer :: slot_index
+
     if (allocated(this % table)) then
+       do slot_index = 1, size(this % table)
+          if (allocated(this % table(slot_index) % value)) then
+             call this % table(slot_index) % value % destroy()
+             deallocate(this % table(slot_index) % value)
+          end if
+       end do
        deallocate(this % table)
     end if
 
@@ -152,6 +168,8 @@ contains
     this % mod_count   = 0
     this % load_factor = 1.0_dp
 
-  end subroutine finalize_hashtable
+    call destroy_object(this)
+
+  end subroutine destroy_hashtable
   
 end module hashtable_class

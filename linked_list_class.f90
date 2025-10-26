@@ -4,9 +4,9 @@
 
 module linked_list_class
 
-  use object_class, only : object
-  use abstract_collection_class, only : abstract_collection
-  use iterator_interface, only : iterator
+  use object_class              , only : object, destroy_object
+  use abstract_collection_class , only : abstract_collection
+  use iterator_interface        , only : iterator
 
   implicit none
 
@@ -31,8 +31,9 @@ module linked_list_class
 
    contains
 
-     procedure :: print
-     final     :: finalize_node
+     procedure             :: print
+     procedure, pass(this) :: destroy => destroy_node
+     final                 :: finalize_node
 
   end type node
 
@@ -47,11 +48,11 @@ module linked_list_class
   !-------------------------------------------------------------------!
 
   type, extends(abstract_collection) :: doubly_linked_list
-     
+
      type(node), pointer :: head => null()
      type(node), pointer :: tail => null()
-     type(integer) :: length = 0
-          
+     type(integer)       :: length = 0
+
    contains
 
      ! Implement procedures deferred in interface
@@ -59,8 +60,9 @@ module linked_list_class
      procedure :: get_iterator
 
      ! Special methods
-     procedure :: append
-     final     :: finalize_list
+     procedure             :: append
+     procedure, pass(this) :: destroy => destroy_doubly_linked_list
+     final                 :: finalize_list
 
   end type doubly_linked_list
 
@@ -72,20 +74,18 @@ module linked_list_class
   !--------------------------------------------------------------------!
   ! Type that tells whether next node exists and return the node
   !--------------------------------------------------------------------!
-  
+
   type, extends(iterator) :: list_iterator
-     
+
      type(node), pointer :: current_node => null()
 
    contains
-     
-     procedure :: has_next
-     procedure :: next
-     !procedure :: has_prev
-     !procedure :: prev
 
-     final :: finalize_iterator
-     
+     procedure             :: has_next
+     procedure             :: next
+     procedure, pass(this) :: destroy => destroy_iterator
+     final                 :: finalize_iterator
+
   end type list_iterator
 
   interface list_iterator
@@ -98,7 +98,7 @@ contains
   ! Create an iterator to traverse the list and perform operations
   !===================================================================!
 
-  type(list_iterator) function create_list_iterator(current_node) &
+  impure type(list_iterator) function create_list_iterator(current_node) &
        & result(this)
 
     type(node), pointer, intent(in) :: current_node
@@ -110,11 +110,11 @@ contains
     end if
 
   end function create_list_iterator
-  
+
   !===================================================================!
   ! Constructor for node
   !===================================================================!
-  
+
   pure type(node) function create_node(data) result(this)
 
     class(object), intent(in) :: data
@@ -128,25 +128,25 @@ contains
     !===================================================================!
   ! Returns the string representation of the object
   !===================================================================!
-  
-  subroutine print(this)
-    
+
+  impure subroutine print(this)
+
     class(node), intent(in) :: this
-    
+
     print *, "node : "
     if (allocated(this % data)) then
        call this % data % print()
     end if
-    
+
     !xcall this % next % print()
-    
+
   end subroutine print
 
   !===================================================================!
   ! Instantiate an empty list
   !===================================================================!
 
-  type(doubly_linked_list) function create_doubly_linked_list() &
+  pure type(doubly_linked_list) function create_doubly_linked_list() &
        & result(this)
 
     nullify(this % head)
@@ -159,11 +159,11 @@ contains
   ! Append the item to list of nodes
   !===================================================================!
 
-  subroutine append(this, item)
+  impure subroutine append(this, item)
 
-    class(doubly_linked_list), intent(inout) :: this     
+    class(doubly_linked_list), intent(inout) :: this
     class(object), intent(in) :: item
-    
+
     type(node), pointer :: new_node
 
     allocate(new_node, source = node(item))
@@ -198,7 +198,7 @@ contains
   ! Creates a new iterator instance, points it to the head and returns
   !===================================================================!
 
-  function get_iterator(this)
+  impure function get_iterator(this)
 
     class(doubly_linked_list), intent(in) :: this
     class(iterator), allocatable :: get_iterator
@@ -223,7 +223,7 @@ contains
   ! Returns the next element in collection
   !----------------------------------------------------------------!
 
-  function next(this) result(next_entry)
+  impure function next(this) result(next_entry)
 
     class(list_iterator), intent(inout) :: this
     class(object), allocatable :: next_entry
@@ -236,54 +236,88 @@ contains
 
   end function next
 
-  
+
   !===================================================================!
   ! Destroy the iterator when it goes out of scope
   !===================================================================!
-  
-  pure subroutine finalize_iterator(this)    
-    
+
+  impure subroutine finalize_iterator(this)
+
     type(list_iterator), intent(inout) :: this
-    
-    nullify(this % current_node)
+
+    call destroy_iterator(this)
 
   end subroutine finalize_iterator
+
+  impure subroutine destroy_iterator(this)
+
+    class(list_iterator), intent(inout) :: this
+
+    nullify(this % current_node)
+    call destroy_object(this)
+
+  end subroutine destroy_iterator
 
   !===================================================================!
   ! Release all nodes owned by the list
   !===================================================================!
 
-  subroutine finalize_list(this)
+  impure subroutine finalize_list(this)
 
     type(doubly_linked_list), intent(inout) :: this
-    type(node), pointer :: cursor
-    type(node), pointer :: nxt
+
+    call destroy_doubly_linked_list(this)
+
+  end subroutine finalize_list
+
+  impure subroutine destroy_doubly_linked_list(this)
+
+    class(doubly_linked_list), intent(inout) :: this
+    class(node)              , pointer       :: cursor
+    class(node)              , pointer       :: next
 
     cursor => this % head
     do while (associated(cursor))
-       nxt => cursor % next
+       next => cursor % next
+       call destroy_node(cursor)
        deallocate(cursor)
-       cursor => nxt
+       cursor => next
     end do
 
     nullify(this % head)
     nullify(this % tail)
     this % length = 0
 
-  end subroutine finalize_list
+    call destroy_object(this)
+
+  end subroutine destroy_doubly_linked_list
 
   !===================================================================!
   ! Destroy a single node (ensures encap data is released)
   !===================================================================!
 
-  subroutine finalize_node(this)
+  impure subroutine finalize_node(this)
 
     type(node), intent(inout) :: this
 
-    if (allocated(this % data)) deallocate(this % data)
+    call destroy_node(this)
+
+  end subroutine finalize_node
+
+  impure subroutine destroy_node(this)
+
+    class(node), intent(inout) :: this
+
+    if (allocated(this % data)) then
+       call this % data % destroy()
+       deallocate(this % data)
+    end if
+
     nullify(this % next)
     nullify(this % prev)
 
-  end subroutine finalize_node
+    call destroy_object(this)
+
+  end subroutine destroy_node
 
 end module linked_list_class
