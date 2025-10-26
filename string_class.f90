@@ -50,7 +50,8 @@ contains
 
     type(character(*)), intent(in) :: str
 
-    allocate(this % str, source=str) ! source copies, mold does not
+    ! Copy the literal so the backing buffer persists beyond the caller
+    allocate(this % str, source=str)
 
     this % count = len(str)
 
@@ -64,9 +65,9 @@ contains
 
     class(string), intent(inout) :: this
 
+    ! Invoke base-class cleanup first in case parent state is added later
     call destroy_object(this)
-
-    if(allocated(this % str)) deallocate(this % str)
+    if (allocated(this % str)) deallocate(this % str)
 
   end subroutine destroy_string
 

@@ -65,6 +65,7 @@ contains
     capacity = initial_capacity
 
     this % load_factor = load_factor
+    ! Threshold governs when a resize/rehash should be triggered
     this % threshold   = max(1, int(capacity*load_factor))
     this % count       = 0
     this % mod_count   = 0
@@ -114,6 +115,7 @@ contains
     was_occupied = allocated(this % table(position) % value)
     if (was_occupied) deallocate(this % table(position) % value)
 
+    ! Store a copy so callers can safely reuse their object
     allocate(this % table(position) % value, source = item)
 
     if (.not. was_occupied) then
@@ -136,6 +138,7 @@ contains
 
     if (.not. allocated(this % table(position) % value)) return
 
+    ! Provide a defensive copy so callers cannot mutate internal storage
     allocate(entry, source = this % table(position) % value)
 
   end function get_entry
@@ -156,6 +159,7 @@ contains
     if (allocated(this % table)) then
        do slot_index = 1, size(this % table)
           if (allocated(this % table(slot_index) % value)) then
+             ! Delegate cleanup to stored objects before releasing slots
              call this % table(slot_index) % value % destroy()
              deallocate(this % table(slot_index) % value)
           end if

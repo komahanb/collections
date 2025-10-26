@@ -20,43 +20,43 @@ module map_interface
 
   interface
      
-     type(integer) function size(this)
+     pure type(integer) function size(this)
        import map
-       class(map) :: this       
+       class(map), intent(in) :: this       
      end function size
      
-     type(logical) function is_empty(this)
+     pure type(logical) function is_empty(this)
        import map
-       class(map) :: this
+       class(map), intent(in) :: this
      end function is_empty
 
-     type(logical) function contains_key(this, key)
+     impure type(logical) function contains_key(this, key)
        import map
        class(map) :: this
        class(*), allocatable :: key
      end function contains_key
 
-     type(logical) function contains_value(this, value)
+     impure type(logical) function contains_value(this, value)
        import map
        class(map) :: this
        class(*), allocatable :: value
      end function contains_value
 
-     function get(this, key) result(val)
+     impure function get(this, key) result(val)
        import map
        class(map) :: this
        class(*), allocatable :: key
        class(*), allocatable :: val
      end function get
 
-     subroutine put(this, key, val)
+     impure subroutine put(this, key, val)
        import map
        class(map) :: this
        class(*), allocatable :: key
        class(*), allocatable :: val       
      end subroutine put
 
-     function remove(this, key) result(val)
+     impure function remove(this, key) result(val)
        import map
        class(map) :: this
        class(*), allocatable :: key

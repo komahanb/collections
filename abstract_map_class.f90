@@ -10,7 +10,7 @@ module abstract_map_class
 
   type, abstract, extends(map) :: abstract_map
    contains
-     procedure :: is_empty
+     procedure, pass(this) :: is_empty
   end type abstract_map
  
   type, extends(object) :: map_entry
@@ -33,7 +33,7 @@ module abstract_map_class
 
 contains
   
-  type(map_entry) function create_map_entry(hash, key, value, next) & 
+  impure type(map_entry) function create_map_entry(hash, key, value, next) & 
        & result(this)
 
     type(integer)   , intent(in) :: hash
@@ -41,6 +41,7 @@ contains
     class(*)        , intent(in) :: value
     type(map_entry) , pointer   :: next
 
+    ! Store key/value copies so entries maintain their own ownership
     allocate(this % key, source = key)
     allocate(this % value, source = value)
       
@@ -90,9 +91,9 @@ contains
   ! Returns .true. if the map is empty
   !===================================================================!
 
-  type(logical) function is_empty(this)
+  pure type(logical) function is_empty(this)
 
-    class(abstract_map) :: this
+    class(abstract_map), intent(in) :: this
 
     is_empty = this % size() .eq. 0
 

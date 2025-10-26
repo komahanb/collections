@@ -170,9 +170,11 @@ contains
     nullify(new_node % next)
 
     if (.not. associated(this % head)) then
+       ! First insertion seeds both head and tail pointers
        this % head => new_node
        this % tail => new_node
     else
+       ! Splice the node at the tail to preserve append-order semantics
        new_node % prev => this % tail
        this % tail % next => new_node
        this % tail => new_node
@@ -203,6 +205,7 @@ contains
     class(doubly_linked_list), intent(in) :: this
     class(iterator), allocatable :: get_iterator
 
+    ! Iterators always start from the head unless a reverse variant is added
     allocate(get_iterator, source = list_iterator(this % head))
 
   end function get_iterator
@@ -232,6 +235,7 @@ contains
     if (.not. allocated(this % current_node % data)) return
 
     allocate(next_entry, source = this % current_node % data)
+    ! Advance down the chain for the next call
     this % current_node => this % current_node % next
 
   end function next
@@ -279,6 +283,7 @@ contains
     cursor => this % head
     do while (associated(cursor))
        next => cursor % next
+       ! Destroy each node's payload before releasing the node itself
        call destroy_node(cursor)
        deallocate(cursor)
        cursor => next
@@ -309,6 +314,7 @@ contains
     class(node), intent(inout) :: this
 
     if (allocated(this % data)) then
+       ! Propagate destruction down to the stored element
        call this % data % destroy()
        deallocate(this % data)
     end if

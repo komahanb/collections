@@ -52,6 +52,7 @@ contains
     logical :: found
 
     ! Obtain the iterator
+    ! Always iterate through the collection to avoid assumptions about layout
     allocate(it, source = this % get_iterator())
 
     ! Assume that the element is not in the abstract_collection
@@ -87,6 +88,7 @@ contains
     contains = found
 
     if (allocated(it)) then
+       ! Ensure iterator resources release even when nothing is found
        call it % destroy()
        deallocate(it)
     end if
