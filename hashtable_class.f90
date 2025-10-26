@@ -124,12 +124,14 @@ contains
 
   end subroutine set_entry
 
-  impure function get_entry(this, position) result(entry)
+  impure subroutine get_entry(this, position, entry)
 
     class(hashtable), intent(in) :: this
     integer          , intent(in) :: position
-    class(object), allocatable :: entry
+    class(object)    , allocatable, intent(out) :: entry
     integer :: capacity
+
+    if (allocated(entry)) deallocate(entry)
 
     if (.not. allocated(this % table)) return
 
@@ -141,7 +143,7 @@ contains
     ! Provide a defensive copy so callers cannot mutate internal storage
     allocate(entry, source = this % table(position) % value)
 
-  end function get_entry
+  end subroutine get_entry
   
   impure subroutine finalize_hashtable(this)
 

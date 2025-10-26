@@ -16,9 +16,9 @@ program test_list
        (/ character(len=32) :: 'hello', 'boopathy', &
        'komahan boopathy', 'komahan boopathy' /)
   integer :: i
-  
+
   allocate(list, source = doubly_linked_list())
-  
+
   call list % append(string("hello"))
   call list % append(string("boopathy"))
   call list % append(string("komahan boopathy"))
@@ -28,10 +28,10 @@ program test_list
      error stop "list size mismatch"
   end if
 
-  allocate(it, source = list % get_iterator())
+  call list % get_iterator(it)
   i = 1
   do while (it % has_next())
-     allocate(elem, source = it % next())
+     call it % next(elem)
 
      select type(str => elem)
      class is (string)
@@ -42,7 +42,7 @@ program test_list
         error stop "unexpected element type in list"
      end select
 
-     deallocate(elem)
+     if (allocated(elem)) deallocate(elem)
      i = i + 1
   end do
 
@@ -52,5 +52,5 @@ program test_list
 
   deallocate(it)
   deallocate(list)
-  
+
 end program test_list

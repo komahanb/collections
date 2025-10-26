@@ -49,5 +49,7 @@ program test_hashcode_equals
   call first_name % print()
 
   deallocate(obj)
+  call first_name % destroy()
+  call last_name % destroy()
   
 end program test_hashcode_equals

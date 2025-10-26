@@ -47,26 +47,30 @@ contains
   impure type(logical) function contains(this, element)
 
     class(abstract_collection) , intent(in)  :: this
-    class(object)     , intent(in)  :: element
-    class(iterator)   , allocatable :: it
+    class(object)              , intent(in)  :: element
+    class(iterator)            , allocatable :: it
+    class(object)              , allocatable :: candidate
     logical :: found
 
     ! Obtain the iterator
-    ! Always iterate through the collection to avoid assumptions about layout
-    allocate(it, source = this % get_iterator())
+    call this % get_iterator(it)
 
-    ! Assume that the element is not in the abstract_collection
     found = .false.
 
     if (loc(element) .eq. 0) then
 
        check_null_obj: do while(it % has_next())
 
-          ! If you get an not associated pointer, then yay!
-          if ( .not. associated(it % next())) then
-             found =  .true.
+          call it % next(candidate)
+
+          ! If the iterator reports an unallocated entry, we found null
+          if (.not. allocated(candidate)) then
+             found = .true.
              exit check_null_obj
           end if
+
+          call candidate % destroy()
+          deallocate(candidate)
 
        end do check_null_obj
 
@@ -76,19 +80,29 @@ contains
 
        check_not_null: do while(it % has_next())
 
-          if (element % equals(it % next())) then
-             found =  .true.
+          call it % next(candidate)
+          if (.not. allocated(candidate)) cycle
+
+          if (element % equals(candidate)) then
+             found = .true.
              exit check_not_null
           end if
+
+          call candidate % destroy()
+          deallocate(candidate)
 
        end do check_not_null
 
     end if
 
+    if (allocated(candidate)) then
+       call candidate % destroy()
+       deallocate(candidate)
+    end if
+
     contains = found
 
     if (allocated(it)) then
-       ! Ensure iterator resources release even when nothing is found
        call it % destroy()
        deallocate(it)
     end if

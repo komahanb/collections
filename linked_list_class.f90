@@ -200,15 +200,25 @@ contains
   ! Creates a new iterator instance, points it to the head and returns
   !===================================================================!
 
-  impure function get_iterator(this)
+  impure subroutine get_iterator(this, iter)
 
     class(doubly_linked_list), intent(in) :: this
-    class(iterator), allocatable :: get_iterator
+    class(iterator), allocatable, intent(out) :: iter
 
-    ! Iterators always start from the head unless a reverse variant is added
-    allocate(get_iterator, source = list_iterator(this % head))
+    if (allocated(iter)) deallocate(iter)
 
-  end function get_iterator
+    ! Allocate the polymorphic iterator and seed it with the head pointer
+    allocate(list_iterator :: iter)
+    select type(li => iter)
+    type is (list_iterator)
+       if (associated(this % head)) then
+          li % current_node => this % head
+       else
+          nullify(li % current_node)
+       end if
+    end select
+
+  end subroutine get_iterator
 
   !----------------------------------------------------------------!
   ! Tells if there is a next element in collection
@@ -226,19 +236,24 @@ contains
   ! Returns the next element in collection
   !----------------------------------------------------------------!
 
-  impure function next(this) result(next_entry)
+  impure subroutine next(this, next_entry)
 
     class(list_iterator), intent(inout) :: this
-    class(object), allocatable :: next_entry
+    class(object), allocatable, intent(out) :: next_entry
+
+    if (allocated(next_entry)) deallocate(next_entry)
 
     if (.not. associated(this % current_node)) return
-    if (.not. allocated(this % current_node % data)) return
+    if (.not. allocated(this % current_node % data)) then
+       this % current_node => this % current_node % next
+       return
+    end if
 
     allocate(next_entry, source = this % current_node % data)
     ! Advance down the chain for the next call
     this % current_node => this % current_node % next
 
-  end function next
+  end subroutine next
 
 
   !===================================================================!

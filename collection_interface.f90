@@ -54,11 +54,11 @@ module collection_interface
        class(collection), intent(in) :: this       
      end function size
 
-     impure function get_iterator(this)
+     impure subroutine get_iterator(this, iter)
        import collection, iterator
        class(collection), intent(in)  :: this
-       class(iterator)  , allocatable :: get_iterator
-     end function get_iterator
+       class(iterator)  , allocatable, intent(out) :: iter
+     end subroutine get_iterator
 
   end interface
 

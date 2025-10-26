@@ -22,9 +22,10 @@ program test_hashtable
   do i = 1, 10
      block
        class(object), allocatable :: entry
-       entry = htable % get_entry(i)
+       call htable % get_entry(i, entry)
        if (allocated(entry)) then
           call entry % print()
+          call entry % destroy()
           deallocate(entry)
        end if
      end block
